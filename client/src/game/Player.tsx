@@ -1,4 +1,4 @@
-import { useRef, useEffect, Suspense } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -16,30 +16,65 @@ enum Controls {
   slide = "slide",
 }
 
-function CharacterModel({ modelPath }: { modelPath: string }) {
+interface CharacterModelProps {
+  characterId: string;
+  modelPath: string;
+  onLoad: () => void;
+  onError: () => void;
+}
+
+function CharacterModelInner({ modelPath }: { modelPath: string }) {
   const { scene } = useGLTF(modelPath);
+  
   const clonedScene = scene.clone();
+  clonedScene.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
   
   return (
     <primitive 
       object={clonedScene} 
-      scale={[1.5, 1.5, 1.5]} 
+      scale={[2, 2, 2]} 
       rotation={[0, Math.PI, 0]}
+      position={[0, -0.5, 0]}
     />
   );
 }
 
 function FallbackCharacter({ color }: { color: string }) {
   return (
-    <mesh castShadow>
-      <boxGeometry args={[0.8, 1, 0.8]} />
+    <mesh castShadow position={[0, 0.5, 0]}>
+      <capsuleGeometry args={[0.3, 0.6, 8, 16]} />
       <meshStandardMaterial color={color} />
     </mesh>
   );
 }
 
+function CharacterWrapper({ modelPath, color }: { modelPath: string; color: string }) {
+  const [hasError, setHasError] = useState(false);
+  
+  useEffect(() => {
+    setHasError(false);
+    useGLTF.preload(modelPath);
+  }, [modelPath]);
+  
+  if (hasError) {
+    return <FallbackCharacter color={color} />;
+  }
+  
+  try {
+    return <CharacterModelInner modelPath={modelPath} />;
+  } catch (e) {
+    return <FallbackCharacter color={color} />;
+  }
+}
+
 export function Player() {
   const groupRef = useRef<THREE.Group>(null);
+  
   const { 
     phase, 
     playerLane, 
@@ -125,9 +160,7 @@ export function Player() {
   
   return (
     <group ref={groupRef} position={[0, 0, 0]}>
-      <Suspense fallback={<FallbackCharacter color={character.color} />}>
-        <CharacterModel modelPath={character.model} />
-      </Suspense>
+      <CharacterWrapper modelPath={character.model} color={character.color} />
     </group>
   );
 }
