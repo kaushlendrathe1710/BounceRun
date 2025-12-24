@@ -190,9 +190,10 @@ export const useSkyDash = create<SkyDashState>()(
       const multiplier = hasPowerUp("multiplier") ? 2 : 1;
       const comboBonus = Math.floor(combo / 5);
       incrementCombo();
+      const coinValue = (10 + comboBonus * 5) * multiplier;
       set((state) => ({ 
         coins: state.coins + 1, 
-        distance: state.distance + (10 + comboBonus * 5) * multiplier,
+        score: state.score + coinValue,
       }));
     },
     
@@ -273,7 +274,11 @@ export const useSkyDash = create<SkyDashState>()(
       set((state) => {
         const timeSinceLastCoin = now - state.lastCoinTime;
         if (timeSinceLastCoin > 2000) {
-          return { combo: 1, lastCoinTime: now };
+          return { 
+            combo: 1, 
+            lastCoinTime: now,
+            maxCombo: Math.max(state.maxCombo, 1),
+          };
         }
         const newCombo = state.combo + 1;
         return {
