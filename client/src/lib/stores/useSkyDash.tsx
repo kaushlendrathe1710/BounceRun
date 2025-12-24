@@ -115,7 +115,10 @@ export const useSkyDash = create<SkyDashState>()(
     },
     
     addCoin: () => {
-      set((state) => ({ coins: state.coins + 1, score: state.score + 10 }));
+      set((state) => ({ 
+        coins: state.coins + 1, 
+        distance: state.distance + 10,
+      }));
     },
     
     addLife: () => {
@@ -144,10 +147,14 @@ export const useSkyDash = create<SkyDashState>()(
     },
     
     updateDistance: (delta) => {
-      set((state) => ({
-        distance: state.distance + delta,
-        score: state.score + Math.floor(delta),
-      }));
+      set((state) => {
+        const newDistance = state.distance + delta;
+        const newScore = Math.floor(newDistance);
+        return {
+          distance: newDistance,
+          score: newScore,
+        };
+      });
     },
     
     increaseSpeed: () => {
