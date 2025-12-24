@@ -37,9 +37,9 @@ function CharacterModelInner({ modelPath }: { modelPath: string }) {
   return (
     <primitive 
       object={clonedScene} 
-      scale={[2, 2, 2]} 
+      scale={[1.2, 1.2, 1.2]} 
       rotation={[0, Math.PI, 0]}
-      position={[0, -0.5, 0]}
+      position={[0, 0.5, 0]}
     />
   );
 }
