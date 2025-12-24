@@ -6,8 +6,8 @@ import { useSkyDash, CHARACTERS } from "@/lib/stores/useSkyDash";
 
 const LANE_WIDTH = 2.5;
 const LANE_POSITIONS = [-LANE_WIDTH, 0, LANE_WIDTH];
-const JUMP_HEIGHT = 2.5;
-const JUMP_DURATION = 0.5;
+const JUMP_HEIGHT = 3;
+const JUMP_DURATION = 0.4;
 
 enum Controls {
   left = "left",
@@ -90,6 +90,9 @@ export function Player() {
   const slideProgress = useRef(0);
   const canSwitchLane = useRef(true);
   const bobOffset = useRef(0);
+  const tiltAngle = useRef(0);
+  const targetTilt = useRef(0);
+  const squashStretch = useRef({ x: 1, y: 1, z: 1 });
   
   const [, getKeys] = useKeyboardControls<Controls>();
   
@@ -103,18 +106,21 @@ export function Player() {
     if (keys.left && canSwitchLane.current && playerLane > 0) {
       setPlayerLane(playerLane - 1);
       canSwitchLane.current = false;
-      setTimeout(() => { canSwitchLane.current = true; }, 150);
+      targetTilt.current = 0.3;
+      setTimeout(() => { canSwitchLane.current = true; }, 100);
     }
     
     if (keys.right && canSwitchLane.current && playerLane < 2) {
       setPlayerLane(playerLane + 1);
       canSwitchLane.current = false;
-      setTimeout(() => { canSwitchLane.current = true; }, 150);
+      targetTilt.current = -0.3;
+      setTimeout(() => { canSwitchLane.current = true; }, 100);
     }
     
     if (keys.jump && !isJumping && !isSliding) {
       setJumping(true);
       jumpProgress.current = 0;
+      squashStretch.current = { x: 0.8, y: 1.3, z: 0.8 };
     }
     
     if (keys.slide && !isSliding && !isJumping) {
@@ -124,10 +130,19 @@ export function Player() {
     
     const currentX = groupRef.current.position.x;
     const targetXPos = LANE_POSITIONS[playerLane];
-    groupRef.current.position.x = THREE.MathUtils.lerp(currentX, targetXPos, 0.2);
+    groupRef.current.position.x = THREE.MathUtils.lerp(currentX, targetXPos, 0.3);
     
-    bobOffset.current += delta * 10;
-    const bobAmount = Math.sin(bobOffset.current) * 0.05;
+    tiltAngle.current = THREE.MathUtils.lerp(tiltAngle.current, targetTilt.current, 0.15);
+    targetTilt.current = THREE.MathUtils.lerp(targetTilt.current, 0, 0.1);
+    groupRef.current.rotation.z = tiltAngle.current;
+    
+    squashStretch.current.x = THREE.MathUtils.lerp(squashStretch.current.x, 1, 0.15);
+    squashStretch.current.y = THREE.MathUtils.lerp(squashStretch.current.y, 1, 0.15);
+    squashStretch.current.z = THREE.MathUtils.lerp(squashStretch.current.z, 1, 0.15);
+    
+    bobOffset.current += delta * 15;
+    const bobAmount = Math.sin(bobOffset.current) * 0.08;
+    const bobSquash = 1 + Math.sin(bobOffset.current * 2) * 0.03;
     
     if (isJumping) {
       jumpProgress.current += delta / JUMP_DURATION;
@@ -135,24 +150,43 @@ export function Player() {
         jumpProgress.current = 0;
         setJumping(false);
         groupRef.current.position.y = 0;
+        squashStretch.current = { x: 1.2, y: 0.8, z: 1.2 };
       } else {
         const jumpY = Math.sin(jumpProgress.current * Math.PI) * JUMP_HEIGHT;
         groupRef.current.position.y = jumpY;
+        
+        if (jumpProgress.current < 0.3) {
+          squashStretch.current = { x: 0.85, y: 1.2, z: 0.85 };
+        } else if (jumpProgress.current > 0.7) {
+          squashStretch.current = { x: 1.1, y: 0.9, z: 1.1 };
+        }
       }
+      groupRef.current.scale.set(
+        squashStretch.current.x,
+        squashStretch.current.y,
+        squashStretch.current.z
+      );
     } else if (isSliding) {
-      slideProgress.current += delta / 0.6;
+      slideProgress.current += delta / 0.5;
       if (slideProgress.current >= 1) {
         slideProgress.current = 0;
         setSliding(false);
-        groupRef.current.scale.y = 1;
+        groupRef.current.scale.set(1, 1, 1);
         groupRef.current.position.y = 0;
+        groupRef.current.rotation.x = 0;
       } else {
-        groupRef.current.scale.y = 0.3;
-        groupRef.current.position.y = -0.35;
+        groupRef.current.scale.set(1.3, 0.4, 1);
+        groupRef.current.position.y = -0.3;
+        groupRef.current.rotation.x = -0.3;
       }
     } else {
       groupRef.current.position.y = bobAmount;
-      groupRef.current.scale.y = 1;
+      groupRef.current.scale.set(
+        squashStretch.current.x * bobSquash,
+        squashStretch.current.y / bobSquash,
+        squashStretch.current.z * bobSquash
+      );
+      groupRef.current.rotation.x = Math.sin(bobOffset.current) * 0.05;
     }
   });
   
