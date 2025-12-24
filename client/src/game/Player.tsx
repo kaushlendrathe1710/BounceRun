@@ -6,8 +6,10 @@ import { useSkyDash, CHARACTERS } from "@/lib/stores/useSkyDash";
 
 const LANE_WIDTH = 2.5;
 const LANE_POSITIONS = [-LANE_WIDTH, 0, LANE_WIDTH];
-const JUMP_HEIGHT = 3;
-const JUMP_DURATION = 0.4;
+const JUMP_HEIGHT = 3.5;
+const JUMP_DURATION = 0.35;
+const LANE_SWITCH_SPEED = 0.4;
+const LANE_COOLDOWN = 80;
 
 enum Controls {
   left = "left",
@@ -38,7 +40,7 @@ function CharacterModelInner({ modelPath }: { modelPath: string }) {
     <primitive 
       object={clonedScene} 
       scale={[1.2, 1.2, 1.2]} 
-      rotation={[0, Math.PI, 0]}
+      rotation={[0, 0, 0]}
       position={[0, 0.5, 0]}
     />
   );
@@ -106,15 +108,17 @@ export function Player() {
     if (keys.left && canSwitchLane.current && playerLane > 0) {
       setPlayerLane(playerLane - 1);
       canSwitchLane.current = false;
-      targetTilt.current = 0.3;
-      setTimeout(() => { canSwitchLane.current = true; }, 100);
+      targetTilt.current = 0.4;
+      squashStretch.current = { x: 0.9, y: 1.1, z: 1.1 };
+      setTimeout(() => { canSwitchLane.current = true; }, LANE_COOLDOWN);
     }
     
     if (keys.right && canSwitchLane.current && playerLane < 2) {
       setPlayerLane(playerLane + 1);
       canSwitchLane.current = false;
-      targetTilt.current = -0.3;
-      setTimeout(() => { canSwitchLane.current = true; }, 100);
+      targetTilt.current = -0.4;
+      squashStretch.current = { x: 0.9, y: 1.1, z: 1.1 };
+      setTimeout(() => { canSwitchLane.current = true; }, LANE_COOLDOWN);
     }
     
     if (keys.jump && !isJumping && !isSliding) {
@@ -130,19 +134,19 @@ export function Player() {
     
     const currentX = groupRef.current.position.x;
     const targetXPos = LANE_POSITIONS[playerLane];
-    groupRef.current.position.x = THREE.MathUtils.lerp(currentX, targetXPos, 0.3);
+    groupRef.current.position.x = THREE.MathUtils.lerp(currentX, targetXPos, LANE_SWITCH_SPEED);
     
-    tiltAngle.current = THREE.MathUtils.lerp(tiltAngle.current, targetTilt.current, 0.15);
-    targetTilt.current = THREE.MathUtils.lerp(targetTilt.current, 0, 0.1);
+    tiltAngle.current = THREE.MathUtils.lerp(tiltAngle.current, targetTilt.current, 0.25);
+    targetTilt.current = THREE.MathUtils.lerp(targetTilt.current, 0, 0.15);
     groupRef.current.rotation.z = tiltAngle.current;
     
-    squashStretch.current.x = THREE.MathUtils.lerp(squashStretch.current.x, 1, 0.15);
-    squashStretch.current.y = THREE.MathUtils.lerp(squashStretch.current.y, 1, 0.15);
-    squashStretch.current.z = THREE.MathUtils.lerp(squashStretch.current.z, 1, 0.15);
+    squashStretch.current.x = THREE.MathUtils.lerp(squashStretch.current.x, 1, 0.2);
+    squashStretch.current.y = THREE.MathUtils.lerp(squashStretch.current.y, 1, 0.2);
+    squashStretch.current.z = THREE.MathUtils.lerp(squashStretch.current.z, 1, 0.2);
     
-    bobOffset.current += delta * 15;
-    const bobAmount = Math.sin(bobOffset.current) * 0.08;
-    const bobSquash = 1 + Math.sin(bobOffset.current * 2) * 0.03;
+    bobOffset.current += delta * 18;
+    const bobAmount = Math.sin(bobOffset.current) * 0.1;
+    const bobSquash = 1 + Math.sin(bobOffset.current * 2) * 0.05;
     
     if (isJumping) {
       jumpProgress.current += delta / JUMP_DURATION;
