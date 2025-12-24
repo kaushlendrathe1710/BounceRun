@@ -11,9 +11,10 @@ const DESPAWN_DISTANCE = 10;
 
 function Obstacle({ id, lane, initialZ, type }: { id: string; lane: number; initialZ: number; type: "ground" | "aerial" }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { phase, speed, playerLane, isJumping, isSliding, loseLife, removeObstacle } = useSkyDash();
-  const { playHit } = useAudio();
+  const { phase, speed, playerLane, isJumping, isSliding, loseLife, removeObstacle, hasPowerUp, addNearMiss, activePowerUps } = useSkyDash();
+  const { playHit, playSuccess } = useAudio();
   const hasCollided = useRef(false);
+  const nearMissTriggered = useRef(false);
   
   useFrame((_, delta) => {
     if (!meshRef.current || phase !== "playing") return;
@@ -29,6 +30,19 @@ function Obstacle({ id, lane, initialZ, type }: { id: string; lane: number; init
     const obstacleZ = meshRef.current.position.z;
     const distanceZ = Math.abs(obstacleZ - playerZ);
     
+    if (distanceZ < 0.3 && distanceZ > 0.1 && lane === playerLane && !nearMissTriggered.current) {
+      let wouldHaveCollided = false;
+      if (type === "ground" && isJumping) {
+        wouldHaveCollided = true;
+      } else if (type === "aerial" && isSliding) {
+        wouldHaveCollided = true;
+      }
+      if (wouldHaveCollided) {
+        nearMissTriggered.current = true;
+        addNearMiss();
+      }
+    }
+    
     if (distanceZ < 1 && lane === playerLane && !hasCollided.current) {
       let collision = false;
       
@@ -40,8 +54,15 @@ function Obstacle({ id, lane, initialZ, type }: { id: string; lane: number; init
       
       if (collision) {
         hasCollided.current = true;
-        playHit();
-        loseLife();
+        
+        if (hasPowerUp("shield")) {
+          playSuccess();
+          const newPowerUps = activePowerUps.filter(p => p.type !== "shield");
+          useSkyDash.setState({ activePowerUps: newPowerUps });
+        } else {
+          playHit();
+          loseLife();
+        }
       }
     }
   });

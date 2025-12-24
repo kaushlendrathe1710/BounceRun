@@ -24,11 +24,13 @@ function SpeedManager() {
 }
 
 function DistanceTracker() {
-  const { phase, speed, updateDistance } = useSkyDash();
+  const { phase, speed, updateDistance, checkMilestone, updatePowerUps } = useSkyDash();
   
   useFrame((_, delta) => {
     if (phase !== "playing") return;
     updateDistance(speed * delta * 0.5);
+    checkMilestone();
+    updatePowerUps();
   });
   
   return null;

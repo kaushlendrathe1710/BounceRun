@@ -23,8 +23,15 @@ interface Collectible {
   id: string;
   lane: number;
   z: number;
-  type: "coin" | "heart";
+  type: "coin" | "heart" | "magnet" | "shield" | "multiplier";
   collected: boolean;
+}
+
+export type PowerUpType = "magnet" | "shield" | "multiplier";
+
+interface ActivePowerUp {
+  type: PowerUpType;
+  endTime: number;
 }
 
 interface SkyDashState {
@@ -41,6 +48,15 @@ interface SkyDashState {
   obstacles: Obstacle[];
   collectibles: Collectible[];
   selectedCharacter: CharacterType;
+  
+  combo: number;
+  maxCombo: number;
+  lastCoinTime: number;
+  activePowerUps: ActivePowerUp[];
+  nearMissCount: number;
+  lastMilestone: number;
+  showMilestone: boolean;
+  milestoneText: string;
   
   goToCharacterSelect: () => void;
   selectCharacter: (character: CharacterType) => void;
@@ -62,6 +78,15 @@ interface SkyDashState {
   collectItem: (id: string) => void;
   removeCollectible: (id: string) => void;
   clearWorld: () => void;
+  
+  incrementCombo: () => void;
+  resetCombo: () => void;
+  activatePowerUp: (type: PowerUpType) => void;
+  updatePowerUps: () => void;
+  hasPowerUp: (type: PowerUpType) => boolean;
+  addNearMiss: () => void;
+  checkMilestone: () => void;
+  hideMilestone: () => void;
 }
 
 const getHighScore = (): number => {
@@ -102,6 +127,15 @@ export const useSkyDash = create<SkyDashState>()(
     collectibles: [],
     selectedCharacter: "boy" as CharacterType,
     
+    combo: 0,
+    maxCombo: 0,
+    lastCoinTime: 0,
+    activePowerUps: [],
+    nearMissCount: 0,
+    lastMilestone: 0,
+    showMilestone: false,
+    milestoneText: "",
+    
     goToCharacterSelect: () => {
       set({ phase: "characterSelect" });
     },
@@ -123,6 +157,14 @@ export const useSkyDash = create<SkyDashState>()(
         isSliding: false,
         obstacles: [],
         collectibles: [],
+        combo: 0,
+        maxCombo: 0,
+        lastCoinTime: 0,
+        activePowerUps: [],
+        nearMissCount: 0,
+        lastMilestone: 0,
+        showMilestone: false,
+        milestoneText: "",
       });
     },
     
@@ -144,9 +186,13 @@ export const useSkyDash = create<SkyDashState>()(
     },
     
     addCoin: () => {
+      const { hasPowerUp, incrementCombo, combo } = get();
+      const multiplier = hasPowerUp("multiplier") ? 2 : 1;
+      const comboBonus = Math.floor(combo / 5);
+      incrementCombo();
       set((state) => ({ 
         coins: state.coins + 1, 
-        distance: state.distance + 10,
+        distance: state.distance + (10 + comboBonus * 5) * multiplier,
       }));
     },
     
@@ -220,6 +266,79 @@ export const useSkyDash = create<SkyDashState>()(
     
     clearWorld: () => {
       set({ obstacles: [], collectibles: [] });
+    },
+    
+    incrementCombo: () => {
+      const now = Date.now();
+      set((state) => {
+        const timeSinceLastCoin = now - state.lastCoinTime;
+        if (timeSinceLastCoin > 2000) {
+          return { combo: 1, lastCoinTime: now };
+        }
+        const newCombo = state.combo + 1;
+        return {
+          combo: newCombo,
+          maxCombo: Math.max(state.maxCombo, newCombo),
+          lastCoinTime: now,
+        };
+      });
+    },
+    
+    resetCombo: () => {
+      set({ combo: 0 });
+    },
+    
+    activatePowerUp: (type) => {
+      const duration = type === "shield" ? 10000 : 8000;
+      const endTime = Date.now() + duration;
+      set((state) => ({
+        activePowerUps: [
+          ...state.activePowerUps.filter(p => p.type !== type),
+          { type, endTime }
+        ],
+      }));
+    },
+    
+    updatePowerUps: () => {
+      const now = Date.now();
+      set((state) => ({
+        activePowerUps: state.activePowerUps.filter(p => p.endTime > now),
+      }));
+    },
+    
+    hasPowerUp: (type) => {
+      const { activePowerUps } = get();
+      const now = Date.now();
+      return activePowerUps.some(p => p.type === type && p.endTime > now);
+    },
+    
+    addNearMiss: () => {
+      const { hasPowerUp } = get();
+      const multiplier = hasPowerUp("multiplier") ? 2 : 1;
+      set((state) => ({
+        nearMissCount: state.nearMissCount + 1,
+        score: state.score + 25 * multiplier,
+      }));
+    },
+    
+    checkMilestone: () => {
+      const { distance, lastMilestone } = get();
+      const milestones = [500, 1000, 2000, 3000, 5000, 7500, 10000];
+      for (const milestone of milestones) {
+        if (distance >= milestone && lastMilestone < milestone) {
+          set({
+            lastMilestone: milestone,
+            showMilestone: true,
+            milestoneText: `${milestone}m!`,
+          });
+          setTimeout(() => get().hideMilestone(), 2000);
+          break;
+        }
+      }
+    },
+    
+    hideMilestone: () => {
+      set({ showMilestone: false });
     },
   }))
 );

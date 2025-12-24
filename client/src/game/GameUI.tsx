@@ -1,6 +1,6 @@
 import { useSkyDash, CHARACTERS, CharacterType } from "@/lib/stores/useSkyDash";
 import { useAudio } from "@/lib/stores/useAudio";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 function StartScreen() {
   const { goToCharacterSelect, highScore } = useSkyDash();
@@ -118,35 +118,106 @@ function CharacterSelectScreen() {
 }
 
 function GameHUD() {
-  const { score, coins, lives, distance, speed, selectedCharacter } = useSkyDash();
-  const character = CHARACTERS.find(c => c.id === selectedCharacter);
+  const { 
+    score, coins, lives, distance, speed, selectedCharacter,
+    combo, activePowerUps, showMilestone, milestoneText, hasPowerUp, nearMissCount
+  } = useSkyDash();
+  
+  const [showNearMiss, setShowNearMiss] = useState(false);
+  const lastNearMiss = useRef(nearMissCount);
+  
+  useEffect(() => {
+    if (nearMissCount > lastNearMiss.current) {
+      setShowNearMiss(true);
+      lastNearMiss.current = nearMissCount;
+      setTimeout(() => setShowNearMiss(false), 800);
+    }
+  }, [nearMissCount]);
+  
+  const hasShield = hasPowerUp("shield");
+  const hasMagnet = hasPowerUp("magnet");
+  const hasMultiplier = hasPowerUp("multiplier");
   
   return (
-    <div className="absolute inset-x-0 top-0 p-4 pointer-events-none">
-      <div className="flex justify-between items-start max-w-2xl mx-auto">
-        <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2">
-          <p className="text-white font-bold text-xl">{Math.floor(score)}</p>
-          <p className="text-white/70 text-sm">Score</p>
-        </div>
-        
-        <div className="flex gap-4">
-          <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 flex items-center gap-2">
-            <span className="text-yellow-400 text-xl">$</span>
-            <span className="text-white font-bold">{coins}</span>
+    <div className="absolute inset-0 pointer-events-none">
+      <div className="absolute inset-x-0 top-0 p-4">
+        <div className="flex justify-between items-start max-w-2xl mx-auto">
+          <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2">
+            <p className="text-white font-bold text-xl">{Math.floor(score)}</p>
+            <p className="text-white/70 text-sm">Score</p>
           </div>
           
-          <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 flex items-center gap-1">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span
-                key={i}
-                className={`text-xl ${i < lives ? "text-red-500" : "text-gray-600"}`}
-              >
-                ♥
-              </span>
-            ))}
+          <div className="flex gap-4">
+            <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 flex items-center gap-2">
+              <span className="text-yellow-400 text-xl">$</span>
+              <span className="text-white font-bold">{coins}</span>
+            </div>
+            
+            <div className="bg-black/50 backdrop-blur-sm rounded-lg px-4 py-2 flex items-center gap-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`text-xl ${i < lives ? "text-red-500" : "text-gray-600"}`}
+                >
+                  ♥
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </div>
+      
+      {combo >= 3 && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 animate-bounce">
+          <div className="bg-gradient-to-r from-yellow-500 to-orange-500 rounded-full px-6 py-2 shadow-lg">
+            <p className="text-white font-bold text-xl">
+              {combo}x COMBO!
+            </p>
+          </div>
+        </div>
+      )}
+      
+      {(hasShield || hasMagnet || hasMultiplier) && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex gap-2">
+          {hasShield && (
+            <div className="bg-blue-500 rounded-full px-4 py-2 animate-pulse shadow-lg">
+              <span className="text-white font-bold">🛡️ SHIELD</span>
+            </div>
+          )}
+          {hasMagnet && (
+            <div className="bg-purple-500 rounded-full px-4 py-2 animate-pulse shadow-lg">
+              <span className="text-white font-bold">🧲 MAGNET</span>
+            </div>
+          )}
+          {hasMultiplier && (
+            <div className="bg-orange-500 rounded-full px-4 py-2 animate-pulse shadow-lg">
+              <span className="text-white font-bold">2️⃣ x2 SCORE</span>
+            </div>
+          )}
+        </div>
+      )}
+      
+      {showMilestone && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="animate-ping absolute">
+            <div className="bg-gradient-to-r from-green-400 via-yellow-400 to-green-400 rounded-2xl px-12 py-6 opacity-50" />
+          </div>
+          <div className="bg-gradient-to-r from-green-500 to-emerald-500 rounded-2xl px-12 py-6 shadow-2xl transform scale-110 animate-bounce">
+            <p className="text-white font-bold text-4xl drop-shadow-lg">
+              {milestoneText}
+            </p>
+            <p className="text-white/80 text-center text-lg">AWESOME!</p>
+          </div>
+        </div>
+      )}
+      
+      {showNearMiss && (
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 animate-bounce">
+          <div className="bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full px-6 py-3 shadow-lg">
+            <p className="text-white font-bold text-2xl">CLOSE CALL! +25</p>
+          </div>
+        </div>
+      )}
       
       <div className="absolute bottom-4 left-4 bg-black/50 backdrop-blur-sm rounded-lg px-3 py-1 flex items-center gap-2">
         <span className="text-lg">
@@ -165,7 +236,7 @@ function GameHUD() {
 }
 
 function GameOverScreen() {
-  const { score, coins, highScore, distance, restartGame, selectedCharacter } = useSkyDash();
+  const { score, coins, highScore, distance, restartGame, selectedCharacter, maxCombo, nearMissCount } = useSkyDash();
   const isNewRecord = score >= highScore && score > 0;
   
   const goToMenu = () => {
@@ -174,7 +245,7 @@ function GameOverScreen() {
   
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="text-center bg-gray-900/90 rounded-2xl p-8 shadow-2xl">
+      <div className="text-center bg-gray-900/90 rounded-2xl p-8 shadow-2xl max-w-md">
         <div className="text-4xl mb-2">
           {selectedCharacter === 'boy' && '👦'}
           {selectedCharacter === 'girl' && '👧'}
@@ -194,14 +265,26 @@ function GameOverScreen() {
           <p className="text-white text-2xl">
             Score: <span className="font-bold text-yellow-400">{Math.floor(score)}</span>
           </p>
-          <p className="text-white/80">
-            Distance: {Math.floor(distance)}m
-          </p>
-          <p className="text-white/80">
-            Coins: {coins}
-          </p>
-          <p className="text-white/60 text-sm">
-            Best: {highScore}
+          <div className="grid grid-cols-2 gap-4 mt-4">
+            <div className="bg-black/30 rounded-lg p-2">
+              <p className="text-white/60 text-sm">Distance</p>
+              <p className="text-white font-bold">{Math.floor(distance)}m</p>
+            </div>
+            <div className="bg-black/30 rounded-lg p-2">
+              <p className="text-white/60 text-sm">Coins</p>
+              <p className="text-yellow-400 font-bold">{coins}</p>
+            </div>
+            <div className="bg-black/30 rounded-lg p-2">
+              <p className="text-white/60 text-sm">Best Combo</p>
+              <p className="text-orange-400 font-bold">{maxCombo}x</p>
+            </div>
+            <div className="bg-black/30 rounded-lg p-2">
+              <p className="text-white/60 text-sm">Close Calls</p>
+              <p className="text-cyan-400 font-bold">{nearMissCount}</p>
+            </div>
+          </div>
+          <p className="text-white/60 text-sm mt-2">
+            Best Score: {highScore}
           </p>
         </div>
         
