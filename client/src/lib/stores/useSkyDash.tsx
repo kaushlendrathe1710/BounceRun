@@ -1,7 +1,16 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 
-export type GamePhase = "menu" | "playing" | "gameOver";
+export type GamePhase = "menu" | "characterSelect" | "playing" | "gameOver";
+
+export type CharacterType = "boy" | "girl" | "bunny" | "puppy" | "robot";
+
+export interface Character {
+  id: CharacterType;
+  name: string;
+  model: string;
+  color: string;
+}
 
 interface Obstacle {
   id: string;
@@ -31,7 +40,10 @@ interface SkyDashState {
   isSliding: boolean;
   obstacles: Obstacle[];
   collectibles: Collectible[];
+  selectedCharacter: CharacterType;
   
+  goToCharacterSelect: () => void;
+  selectCharacter: (character: CharacterType) => void;
   startGame: () => void;
   endGame: () => void;
   restartGame: () => void;
@@ -66,6 +78,14 @@ const saveHighScore = (score: number) => {
   }
 };
 
+export const CHARACTERS: Character[] = [
+  { id: "boy", name: "Running Boy", model: "/models/boy.glb", color: "#4FC3F7" },
+  { id: "girl", name: "Running Girl", model: "/models/girl.glb", color: "#F48FB1" },
+  { id: "bunny", name: "Bunny", model: "/models/bunny.glb", color: "#FFFFFF" },
+  { id: "puppy", name: "Puppy", model: "/models/puppy.glb", color: "#D4A574" },
+  { id: "robot", name: "Robot", model: "/models/robot.glb", color: "#90CAF9" },
+];
+
 export const useSkyDash = create<SkyDashState>()(
   subscribeWithSelector((set, get) => ({
     phase: "menu",
@@ -80,6 +100,15 @@ export const useSkyDash = create<SkyDashState>()(
     isSliding: false,
     obstacles: [],
     collectibles: [],
+    selectedCharacter: "boy" as CharacterType,
+    
+    goToCharacterSelect: () => {
+      set({ phase: "characterSelect" });
+    },
+    
+    selectCharacter: (character: CharacterType) => {
+      set({ selectedCharacter: character });
+    },
     
     startGame: () => {
       set({
